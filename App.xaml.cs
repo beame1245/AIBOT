@@ -23,11 +23,7 @@ public partial class App : System.Windows.Application
         base.OnStartup(e);
         _instanceMutex = new Mutex(true, "DeepDesktopAI.SingleInstance.1", out bool createdNew);
         _ownsMutex = createdNew;
-        if (!createdNew)
-        {
-            Shutdown();
-            return;
-        }
+        if (!createdNew) { Shutdown(); return; }
 
         try
         {
@@ -42,7 +38,6 @@ public partial class App : System.Windows.Application
             _hotkey = new HotkeyService();
             _mainWindow = new MainWindow(_mainViewModel, _hotkey);
             _mainWindow.SettingsRequested += OpenSettings;
-            _mainWindow.ExitRequested += ExitApplication;
             _mainWindow.EnsureNativeHandle();
 
             _tray = new TrayService(
@@ -51,7 +46,7 @@ public partial class App : System.Windows.Application
                 openSettings: OpenSettings,
                 exit: ExitApplication);
 
-            _mainViewModel.SetStatus("Ready · Press F9 to open");
+            _mainViewModel.SetStatus("Running in background · Press F9 for overlay");
             RegisterHotkey();
             await chatViewModel.InitializeAsync();
         }
@@ -96,21 +91,14 @@ public partial class App : System.Windows.Application
         }
     }
 
-    private void ShowAssistant()
-    {
-        if (_mainWindow is null) return;
-        _mainWindow.Show();
-        _mainWindow.WindowState = WindowState.Normal;
-        _mainWindow.Activate();
-    }
-
-    private void HideAssistant() => _mainWindow?.Hide();
+    private void ShowAssistant() => _mainWindow?.ShowOverlay();
+    private void HideAssistant() => _mainWindow?.HideOverlay();
 
     private void ToggleAssistant()
     {
         if (_mainWindow is null) return;
-        if (_mainWindow.IsVisible) HideAssistant();
-        else ShowAssistant();
+        if (_mainWindow.IsVisible) _mainWindow.HideOverlay();
+        else _mainWindow.ShowOverlay();
     }
 
     private void ExitApplication()

@@ -1,83 +1,70 @@
 # Deep Desktop AI
 
-A transparent Windows desktop AI assistant. The app stays in the System Tray, opens and hides with a configurable global shortcut (F9 by default), streams responses from an OpenAI-compatible API, and stores chat history in SQLite on this PC.
+A transparent Windows desktop AI overlay. The app runs in the background in the System Tray. Press F9 (configurable) to show a compact, borderless, taskbar-free chat panel over the currently active application; press F9 again to hide it and return focus to the previous app.
+
+## Important technical note
+
+The overlay is a separate, transparent Windows top-level window owned by this process. Windows does not provide a safe universal way to turn one program into an internal child control of every unrelated application. This implementation does not inject code, hook other apps' UI, read their content, capture their screens, or disguise its process. It only uses the foreground window's outer rectangle to place the overlay, and then focuses its own chat input when shown.
 
 ## Features
 
-- WPF desktop app with a single-instance guard.
-- Closing the window hides it to the System Tray; use the tray menu to open, hide, configure, or exit.
-- Global hotkey via Windows RegisterHotKey API, with conflict detection and configurable key/modifiers.
-- Streaming Chat Completions-compatible API requests and cancellation.
-- API key stored in the signed-in Windows user's Credential Manager, not in source code or settings JSON.
-- Conversation history stored locally in SQLite.
-- Settings for API endpoint, model, shortcut, always-on-top, and launch-at-sign-in.
-- Markdown headings, lists, emphasis, and fenced code blocks.
-- No automatic audio recording, screenshots, inspection of other application windows, process hiding, or requests before the user presses Send.
+- Background-first, single-instance WPF app: no main window is shown at startup.
+- F9 opens and hides a borderless floating overlay above the app you are using.
+- Overlay has no title bar and no taskbar button; it can be dragged and resized.
+- Hiding restores focus to the previously active window when Windows permits it.
+- System Tray menu: open overlay, hide overlay, settings, and exit.
+- Global hotkey via Windows RegisterHotKey API, conflict detection, configurable key/modifiers.
+- OpenAI-compatible streaming Chat Completions API and cancellation.
+- API key stored in the current Windows user's Credential Manager.
+- Conversations stored locally in SQLite.
+- Settings for endpoint, model, hotkey, always-on-top, and startup.
+- Lightweight Markdown and code block display.
+- No automatic audio, screenshots, reading other apps' text, process hiding, or hidden background network requests. AI is called only when Send is pressed.
 
 ## Requirements
 
-- Windows 11 x64 recommended. Windows 10 support depends on the Windows servicing edition supported by .NET 10.
+- Windows 11 x64 recommended. Windows 10 support depends on supported Windows 10 servicing editions.
 - .NET 10 SDK to build from source.
-- Internet connection and an API key for an OpenAI-compatible provider to use chat. API usage may be billed separately; a ChatGPT subscription does not include API credits.
+- An API key for an OpenAI-compatible provider to use cloud chat. API use may cost money separately.
 
-## Build from source
+## Build
 
-Install the .NET 10 SDK from https://dotnet.microsoft.com/download/dotnet/10.0.
+Install .NET 10 SDK from https://dotnet.microsoft.com/download/dotnet/10.0, then run in PowerShell:
 
-Open PowerShell in the repository folder and run:
-
-    dotnet --info
     dotnet restore
     dotnet build -c Release
     dotnet run
 
-## Publish a standalone Windows app
-
-Run this PowerShell script from the repository folder:
+## Publish standalone Windows x64
 
     .\scripts\publish-win-x64.ps1
 
-The self-contained executable is written to artifacts/publish/DeepDesktopAI.exe. It does not require the .NET Desktop Runtime to be installed on the target PC.
+The self-contained executable will be in artifacts/publish/DeepDesktopAI.exe. It does not need a separate .NET Desktop Runtime installed on the target PC.
 
-To create an optional installer, install Inno Setup 6 and ensure ISCC.exe is on PATH before running the publish script. The installer is per-user and does not request administrator privileges.
+To build the optional per-user installer, install Inno Setup 6 and ensure ISCC.exe is on PATH before running the script.
 
-## First launch
+## Use
 
-1. Start DeepDesktopAI.exe. The app adds an icon to the System Tray.
-2. Press F9 to open the assistant. Press F9 again to hide it.
-3. Open Settings from the assistant or tray menu.
-4. Enter an API base URL, model name, and API key. For OpenAI, use https://api.openai.com/v1 and a model enabled for your account.
-5. Save the settings and send a message. Responses stream into the chat.
-6. Use New chat to create conversations. Ctrl+Enter sends; Esc cancels the current request.
+1. Launch DeepDesktopAI.exe. It starts in the System Tray and does not open a normal app window.
+2. Focus the application you are working in.
+3. Press F9. The assistant panel appears near the upper-right part of that application window, without a title bar or taskbar entry.
+4. Type into the assistant and press Ctrl+Enter or click Send. Esc cancels an active request.
+5. Press F9 or click × to hide the overlay. Focus returns to the previous application when possible.
+6. Open Settings from the tray icon or overlay to configure the API key, endpoint, model, shortcut, and startup option.
+7. Choose Exit in the System Tray menu to stop the background process completely.
 
-## Local settings and data
+## Local data
 
-- API key: Windows Credential Manager entry named DeepDesktopAI/AIProvider/APIKey.
-- Settings: %APPDATA%/DeepDesktopAI/settings.json.
-- Database: %LOCALAPPDATA%/DeepDesktopAI/chats.db.
-- Startup entry: current-user Run key under HKCU. No administrator rights are requested.
+- API key: Windows Credential Manager target DeepDesktopAI/AIProvider/APIKey.
+- Settings: %APPDATA%\DeepDesktopAI\settings.json.
+- Chat history: %LOCALAPPDATA%\DeepDesktopAI\chats.db.
+- Startup entry: current-user Run key. No administrator rights are requested.
 
-Conversation text remains local unless you press Send. When you send a message, the selected context is transmitted to the configured provider.
+The assistant sends the selected chat context to your configured provider only after you press Send. Review that provider's privacy and billing policies.
 
-## GitHub Actions
+## CI and release artifact
 
-The workflow at .github/workflows/windows-build.yml restores and builds the project on windows-latest with .NET 10. On pushes to main it also publishes a self-contained Windows x64 ZIP and uploads it as a GitHub Actions artifact for 30 days.
-
-## Architecture
-
-- Core: AIService, HotkeyService, TrayService, CredentialStore, SettingsService, StartupManager.
-- Models: app settings, messages, and conversations.
-- ViewModels: MVVM commands and chat state.
-- Views: floating assistant window, settings window, and Markdown renderer.
-- Data: SQLite persistence.
-
-## Limitations and security
-
-- The provider must support the OpenAI Chat Completions streaming format.
-- Markdown rendering is intentionally lightweight, not a full browser Markdown engine.
-- The app is unsigned; Windows SmartScreen may warn when launching a self-built executable.
-- A global shortcut can conflict with another application; change it in Settings.
-- Never commit API keys. Review your provider's privacy and data-retention terms.
+GitHub Actions builds the project on Windows with .NET 10 and publishes a self-contained x64 ZIP on pushes to main. See the Actions tab for the latest successful build artifact.
 
 ## License
 
