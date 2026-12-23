@@ -1,0 +1,13 @@
+# Build outputs
+bin/
+obj/
+artifacts/
+.vs/
+*.user
+*.suo
+
+# Local configuration/secrets
+appsettings.local.json
+*.db
+*.db-shm
+*.db-wal

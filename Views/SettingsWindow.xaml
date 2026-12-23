@@ -1,0 +1,25 @@
+<Window x:Class="DeepDesktopAI.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Deep Desktop AI Settings" Width="540" Height="610" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
+        Background="#111827" Foreground="#F3F4F6">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24">
+        <TextBlock Text="Settings" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,4" />
+        <TextBlock Text="Connect an OpenAI-compatible chat completions endpoint." Foreground="#9CA3AF" FontSize="12" Margin="0,0,0,20" />
+        <TextBlock Text="API base URL" FontWeight="SemiBold"/><TextBox x:Name="ApiBaseUrlBox" Margin="0,6,0,12" />
+        <TextBlock Text="Model" FontWeight="SemiBold"/><TextBox x:Name="ModelBox" Margin="0,6,0,12" />
+        <TextBlock Text="API key (stored in Windows Credential Manager)" FontWeight="SemiBold"/><PasswordBox x:Name="ApiKeyBox" Margin="0,6,0,16" Padding="10" Background="#111827" Foreground="White" BorderBrush="#374151" />
+        <Separator Background="#374151" Margin="0,3,0,14"/>
+        <TextBlock Text="Global shortcut" FontWeight="SemiBold"/><TextBlock Text="Default: F9. If another app owns it, choose a different key or modifier." Foreground="#9CA3AF" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,8"/>
+        <Grid Margin="0,0,0,16"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBox x:Name="HotkeyBox" Grid.Column="0" Margin="0,0,8,0" ToolTip="For example F9, F10 or Space"/>
+            <CheckBox x:Name="CtrlCheck" Grid.Column="1" Content="Ctrl" Foreground="#D1D5DB" VerticalAlignment="Center" Margin="4"/>
+            <CheckBox x:Name="AltCheck" Grid.Column="2" Content="Alt" Foreground="#D1D5DB" VerticalAlignment="Center" Margin="4"/>
+            <CheckBox x:Name="ShiftCheck" Grid.Column="3" Content="Shift" Foreground="#D1D5DB" VerticalAlignment="Center" Margin="4"/>
+            <CheckBox x:Name="WinCheck" Grid.Column="4" Content="Win" Foreground="#D1D5DB" VerticalAlignment="Center" Margin="4"/>
+        </Grid>
+        <CheckBox x:Name="AlwaysOnTopCheck" Content="Keep assistant above other windows" Foreground="#D1D5DB" Margin="0,0,0,10"/>
+        <CheckBox x:Name="StartupCheck" Content="Start Deep Desktop AI when I sign in" Foreground="#D1D5DB" Margin="0,0,0,18"/>
+        <TextBlock Text="Privacy: this app does not record audio, capture screens, inspect other windows, or hide its process. Requests are sent only after you press Send." TextWrapping="Wrap" Foreground="#9CA3AF" FontSize="11" Margin="0,0,0,18"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button Content="Cancel" Click="Cancel_Click" Margin="0,0,8,0"/><Button Content="Save settings" Background="#526FE5" BorderBrush="#6D8EFF" Click="Save_Click"/></StackPanel>
+    </StackPanel></ScrollViewer>
+</Window>
