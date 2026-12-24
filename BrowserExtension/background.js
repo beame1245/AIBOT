@@ -116,7 +116,8 @@ async function streamWithProvider(port, messages, controller) {
     const stored = await chrome.storage.local.get("ddaiSettings");
     const settings = stored.ddaiSettings || {};
     if (!settings.apiKey) throw new Error("No API key configured. Open Settings in the overlay.");
-    const base = String(settings.apiBaseUrl || "").replace(/\\/+$/, "");
+    let base = String(settings.apiBaseUrl || "");
+    while (base.endsWith("/")) base = base.slice(0, -1);
     const endpoint = base + "/chat/completions";
     const response = await fetch(endpoint, {
       method: "POST",
