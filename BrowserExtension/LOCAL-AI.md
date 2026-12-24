@@ -34,11 +34,11 @@ The origin is restricted to this extension ID. Avoid using a wildcard origin unl
 
 ## 4. Download a model
 
-The script defaults to qwen3:4b, listed at approximately 2.5 GB. You can choose a smaller model if your PC has limited memory:
+The script defaults to qwen3.5:4b, listed at approximately 3.3–4.0 GB. You can choose a smaller model if your PC has limited memory:
 
-    .\setup-local-ai.ps1 -ExtensionId YOUR_ID -Model qwen3:1.7b
+    .\setup-local-ai.ps1 -ExtensionId YOUR_ID -Model qwen3.5:2b
 
-The smaller model requires less storage but is generally less capable. Model file size is not the same as total RAM needed while running. Performance depends on available system RAM, GPU/VRAM, and other programs running at the same time.
+The smaller 2B model requires less storage but is generally less capable. Model file size is not the same as total RAM needed while running. Performance depends on available system RAM, GPU/VRAM, and other programs running at the same time.
 
 ## 5. Configure the extension
 
@@ -46,7 +46,7 @@ The smaller model requires less storage but is generally less capable. Model fil
 2. Refresh the webpage where the overlay runs.
 3. Press F9 and open Settings.
 4. Select Local AI on this PC (Ollama — no API key).
-5. Set Model name to the exact downloaded model tag, e.g. qwen3:4b.
+5. Set Model name to the exact downloaded model tag, e.g. qwen3.5:4b.
 6. Press Check local AI. It should say Ollama is ready and list installed models.
 7. Press Save, return to chat, and send a message.
 
@@ -54,8 +54,8 @@ The smaller model requires less storage but is generally less capable. Model fil
 
 - Cannot reach Ollama / connection refused: make sure the Ollama app is running and the setup script completed.
 - Extension-origin / CORS error: check that the copied ID is exact, the user's OLLAMA_ORIGINS includes chrome-extension://YOUR_ID, and Ollama was fully exited and restarted.
-- Model not found: run ollama pull qwen3:4b and use the exact same model name in Settings.
-- Responses are slow or the PC reports memory pressure: try a smaller model such as qwen3:1.7b and close other memory-heavy apps.
+- Model not found: run ollama pull qwen3.5:4b and use the exact same model name in Settings.
+- Responses are slow or the PC reports memory pressure: try a smaller model such as qwen3.5:2b and close other memory-heavy apps.
 
 ## Official references
 

@@ -1,7 +1,7 @@
 param(
   [Parameter(Mandatory = $true)]
   [string]$ExtensionId,
-  [string]$Model = "qwen3:4b"
+  [string]$Model = "qwen3.5:4b"
 )
 
 $ErrorActionPreference = "Stop"
@@ -33,7 +33,7 @@ $env:OLLAMA_ORIGINS = $newValue
 Write-Host "Allowed this browser extension to call your local Ollama server:" -ForegroundColor Green
 Write-Host "  $origin"
 Write-Host ""
-Write-Host "Downloading model $Model. qwen3:4b is about 2.5 GB." -ForegroundColor Cyan
+Write-Host "Downloading model $Model. qwen3.5:4b is about 3.3–4.0 GB." -ForegroundColor Cyan
 & $ollama.Source pull $Model
 if ($LASTEXITCODE -ne 0) {
   throw "Ollama could not download the model. Check the model name, disk space, and network connection."

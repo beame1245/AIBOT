@@ -131,7 +131,7 @@ async function streamWithProvider(port, messages, controller) {
     const settings = Object.assign({
       provider: "ollama",
       apiBaseUrl: "http://127.0.0.1:11434/v1",
-      model: "qwen3:4b",
+      model: "qwen3.5:4b",
       apiKey: ""
     }, stored.ddaiSettings || {});
     const isLocal = settings.provider !== "openai";
@@ -148,7 +148,7 @@ async function streamWithProvider(port, messages, controller) {
         "Accept": "text/event-stream"
       },
       body: JSON.stringify({
-        model: settings.model || (isLocal ? "qwen3:4b" : "gpt-4o-mini"),
+        model: settings.model || (isLocal ? "qwen3.5:4b" : "gpt-4o-mini"),
         stream: true,
         messages: [{ role: "system", content: "You are a helpful assistant. Answer in the language used by the user. Be clear, accurate, and concise. Use Markdown when helpful." }, ...messages]
       })
