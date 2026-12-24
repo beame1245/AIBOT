@@ -145,7 +145,7 @@ async function streamWithProvider(port, messages, controller) {
       const part = await reader.read();
       if (part.done) break;
       buffer += decoder.decode(part.value, { stream: true });
-      const lines = buffer.split("\\n");
+      const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() || "";
       for (const line of lines) {
         if (!line.startsWith("data:")) continue;
