@@ -6,42 +6,45 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if ($ExtensionId -notmatch '^[a-p]{32}$') {
-  throw "ExtensionId must be the 32-character ID shown on chrome://extensions."
+if ($ExtensionId -notmatch "^[a-p]{32}$") {
+  throw "ExtensionId must contain exactly 32 characters (a-p), copied from chrome://extensions."
 }
 
-$ollama = Get-Command ollama -ErrorAction SilentlyContinue
-if (-not $ollama) {
-  Write-Host "Ollama is not installed. Install it from https://ollama.com/download/windows, then rerun this script." -ForegroundColor Yellow
+$ollamaCommand = Get-Command "ollama" -ErrorAction SilentlyContinue
+if (-not $ollamaCommand) {
+  Write-Host "Ollama is not installed. Install it from https://ollama.com/download/windows, then run this script again." -ForegroundColor Yellow
   exit 1
 }
 
 $origin = "chrome-extension://$ExtensionId"
-$current = [Environment]::GetEnvironmentVariable("OLLAMA_ORIGINS", "User")
+$existing = [Environment]::GetEnvironmentVariable("OLLAMA_ORIGINS", "User")
 $origins = @()
-if ($current) {
-  $origins += $current.Split(",") | ForEach-Object { $_.Trim() }
+if (-not [string]::IsNullOrWhiteSpace($existing)) {
+  $origins += $existing.Split(",") | ForEach-Object { $_.Trim() }
 }
 if ($origins -notcontains $origin) {
   $origins += $origin
 }
-$newValue = ($origins | Where-Object { $_ } | Select-Object -Unique) -join ","
+$newOrigins = ($origins | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique) -join ","
 
-[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS", $newValue, "User")
-$env:OLLAMA_ORIGINS = $newValue
+[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS", $newOrigins, "User")
+$env:OLLAMA_ORIGINS = $newOrigins
 
-Write-Host "Allowed this browser extension to call your local Ollama server:" -ForegroundColor Green
-Write-Host "  $origin"
 Write-Host ""
-Write-Host "Downloading model $Model. qwen3.5:4b is about 3.3–4.0 GB." -ForegroundColor Cyan
-& $ollama.Source pull $Model
+Write-Host "Allowed this extension to access the local Ollama server:" -ForegroundColor Green
+Write-Host $origin
+Write-Host ""
+Write-Host "Downloading model: $Model" -ForegroundColor Cyan
+& $ollamaCommand.Source pull $Model
 if ($LASTEXITCODE -ne 0) {
-  throw "Ollama could not download the model. Check the model name, disk space, and network connection."
+  throw "Ollama failed to download the model. Check your internet connection and available disk space."
 }
 
 Write-Host ""
-Write-Host "Setup saved. Ollama must be restarted to read OLLAMA_ORIGINS." -ForegroundColor Yellow
+Write-Host "Setup completed." -ForegroundColor Green
+Write-Host "Next steps:"
 Write-Host "1. Exit Ollama from its notification-area menu."
 Write-Host "2. Start Ollama again from the Windows Start menu."
-Write-Host "3. Return to the extension, open Settings, and press Check local AI."
-Write-Host "4. Select Local AI and save."
+Write-Host "3. Reload Deep Desktop AI at chrome://extensions."
+Write-Host "4. Refresh the webpage, press F9, open Settings, and choose Local AI."
+Write-Host "5. Click Check local AI, then Save."
