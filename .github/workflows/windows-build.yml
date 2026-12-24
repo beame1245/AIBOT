@@ -13,6 +13,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - name: Validate browser extension JavaScript
+        run: |
+          node --check BrowserExtension/content.js
+          node --check BrowserExtension/background.js
       - name: Restore desktop project
         run: dotnet restore DeepDesktopAI.csproj
       - name: Build desktop project
