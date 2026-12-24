@@ -1,46 +1,47 @@
 # Deep Desktop AI
 
-Two builds are provided. Choose the one matching how you want to use the assistant.
+Use the browser edition if you want the assistant panel to blend into the webpage you are using.
 
-## Recommended for an assistant embedded in a browser webpage
+## Recommended: Browser overlay + Local AI
 
-Use the **Chrome / Edge BrowserExtension** folder.
+The Chrome / Edge extension draws a chat panel inside supported webpages using Shadow DOM. Press F9 to show or hide it. It does not create a Windows desktop window, System Tray icon, or separate taskbar app.
 
-- The assistant panel is rendered inside the current webpage (Shadow DOM).
-- Press F9 while Chrome/Edge is focused to show or hide it.
-- It does not create a Windows app window, tray process, or taskbar entry.
-- It works only inside supported browser webpages. It does not integrate into Word, Visual Studio, games, or arbitrary Windows applications.
-- It does not inspect page content or capture the screen.
+The extension can use local AI through Ollama:
 
-Install instructions: [BrowserExtension/README.md](BrowserExtension/README.md).
+- No API key is required.
+- No per-message cloud API billing.
+- The model runs on your PC; model downloads use disk space and inference uses RAM/GPU.
+- The assistant sends prompts to the local Ollama server, not to the website you are viewing.
 
-Download the extension ZIP from the latest successful GitHub Actions run under the artifact named **DeepDesktopAI-browser-extension**, or download this repository and load the BrowserExtension folder unpacked from chrome://extensions or edge://extensions.
+Start here: BrowserExtension/LOCAL-AI.md.
+
+## Install the browser extension
+
+1. Download the latest DeepDesktopAI-browser-extension artifact from the Actions tab or download the repository ZIP.
+2. Extract it.
+3. Open chrome://extensions (Chrome) or edge://extensions (Edge).
+4. Turn on Developer mode.
+5. Choose Load unpacked and select the BrowserExtension folder.
+
+Then open a supported webpage and press F9.
+
+## Optional cloud API mode
+
+The extension still offers Custom OpenAI-compatible API mode in Settings. You must provide that provider's API key and API billing may apply. Local AI mode is the default.
 
 ## Optional Windows desktop build
 
-The original WPF application remains in the root project:
+The original WPF desktop project remains in the root:
 
-- DeepDesktopAI.csproj / DeepDesktopAI.sln
+- DeepDesktopAI.csproj and DeepDesktopAI.sln
 - It runs as a Windows process and has a System Tray icon.
-- F9 opens a separate borderless overlay window over the active desktop application.
-- This is not the fully embedded browser experience. Do not use this edition if you do not want a separate Windows process/tray icon.
+- F9 opens a separate borderless overlay window over the active desktop app.
 
-Build with .NET 10 SDK:
-
-    dotnet restore
-    dotnet build -c Release
-    dotnet run
-
-A self-contained Windows x64 ZIP is also published as **DeepDesktopAI-win-x64** in GitHub Actions.
-
-## AI provider configuration
-
-Both editions use an OpenAI-compatible Chat Completions endpoint. API calls are made only when the user presses Send. API billing is separate from a ChatGPT subscription. Never commit API keys.
-
-## Privacy and permissions
-
-The browser extension asks for access to HTTP/HTTPS webpages so it can show its panel across sites, and endpoint access for AI requests. Its code does not read webpage text, inspect form fields, record audio, capture screenshots, inject code into the host page's JavaScript world, or modify the host page outside its Shadow DOM container.
+Do not use this edition if you do not want a separate Windows process.
 
 ## CI
 
-GitHub Actions builds the optional Windows desktop app and packages both downloadable ZIP artifacts on pushes to main.
+GitHub Actions validates the extension scripts, builds the WPF application, and uploads two ZIP artifacts:
+
+- DeepDesktopAI-browser-extension
+- DeepDesktopAI-win-x64

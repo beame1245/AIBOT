@@ -1,44 +1,32 @@
-# Deep Desktop AI — Chrome / Edge Overlay
+# Deep Desktop AI — Chrome / Edge overlay
 
-This version is a browser extension. It displays the chat panel inside the current webpage using a content script and Shadow DOM. It does not launch a Windows desktop process, window, taskbar entry, or System Tray icon.
+The extension places its chat panel inside supported webpages using Shadow DOM. It has two AI modes:
 
-## Scope
-
-- F9 toggles the panel while a normal Chrome/Edge webpage is focused. It is not a system-wide shortcut outside the browser.
-- The panel is an extension-owned UI layer within the webpage viewport, not a built-in feature of the website.
-- The extension does not read page text, inspect inputs, capture screenshots, record audio, or change the website DOM outside its own Shadow DOM.
-- Browser-internal pages (chrome://, edge://), extension store pages, PDF viewer pages, and some protected pages cannot host content scripts.
-- To display on webpages, Chrome/Edge asks for permission to run on HTTP/HTTPS sites. Review that permission before installing.
+- Local AI (Ollama): the recommended mode for local, no-per-message-API-billing use. The model runs on this PC. No API key is needed. Follow LOCAL-AI.md.
+- Custom API: optional OpenAI-compatible endpoint. The provider may charge for API usage.
 
 ## Install
 
-### Google Chrome
-1. Download the repository ZIP and extract it.
-2. Open chrome://extensions.
-3. Enable Developer mode.
-4. Click Load unpacked.
-5. Select the BrowserExtension folder.
-
-### Microsoft Edge
-1. Open edge://extensions.
-2. Enable Developer mode.
-3. Click Load unpacked.
-4. Select the BrowserExtension folder.
+1. Download the latest DeepDesktopAI-browser-extension artifact from GitHub Actions, or download the repository ZIP.
+2. Extract the ZIP.
+3. Open chrome://extensions (Chrome) or edge://extensions (Edge).
+4. Enable Developer mode.
+5. Click Load unpacked and select the BrowserExtension folder (the folder containing manifest.json).
 
 ## Use
 
-1. Open a normal webpage.
-2. Press F9 to show the panel inside the page.
-3. Press F9 again or click × to hide it.
-4. Open Settings and enter the API base URL, model, and API key.
-5. Press Send or Ctrl+Enter to send. Esc cancels a request.
-6. Use the browser extensions page to disable or remove the extension. It does not run as a Windows tray application.
+1. Open a normal HTTP/HTTPS webpage.
+2. Press F9 to show or hide the panel inside that page.
+3. Open Settings and select Local AI or Custom API.
+4. In Local AI mode, install Ollama, download a model, allow the extension origin, then use Check local AI. No API key is required.
+5. Send with the button or Ctrl+Enter. Esc cancels a request.
 
-The toolbar button can also toggle the panel. You can unpin the toolbar icon from the browser's extensions menu; F9 still works in supported webpages.
+The extension does not create a Windows app window, tray icon, or taskbar process. It does not work inside browser-internal pages, PDF viewer pages, or arbitrary desktop apps.
 
-## Data and privacy
+## Permissions and privacy
 
-- Settings and API key are stored in chrome.storage.local in this browser profile.
-- Chat history is stored in extension-origin IndexedDB.
-- Requests go directly from the browser to the configured provider. There is no Deep Desktop AI server relaying them.
-- Browser extension storage is not equivalent to Windows Credential Manager. Use only a trusted browser profile; remove the API key in Settings before sharing the profile or device.
+The extension runs its UI in supported pages, but it does not read page text, inspect form fields, capture screenshots, or record audio. AI requests are made by the extension service worker, not by the webpage.
+
+Local mode contacts the Ollama service at 127.0.0.1:11434. The model must be downloaded once. Chat history and settings are stored in this browser profile. For local-model setup, see LOCAL-AI.md.
+
+Configure OLLAMA_ORIGINS for this extension's exact ID. Do not use a wildcard unless you understand the broader permission.

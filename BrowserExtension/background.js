@@ -96,6 +96,19 @@ async function toggleActiveTab() {
   try { await chrome.tabs.sendMessage(tab.id,{type:"DDAI_TOGGLE"}); } catch {}
 }
 chrome.action.onClicked.addListener(() => void toggleActiveTab());
+
+async function localOllamaStatus() {
+  let response;
+  try {
+    response = await fetch("http://127.0.0.1:11434/api/tags", { method: "GET", cache: "no-store" });
+  } catch (error) {
+    throw new Error("Cannot reach Ollama at 127.0.0.1:11434. Start Ollama and allow this extension origin using LOCAL-AI.md. " + (error?.message || ""));
+  }
+  if (!response.ok) throw new Error("Ollama returned HTTP " + response.status + ".");
+  const data = await response.json();
+  return (data.models || []).map(model => model.name).filter(Boolean);
+}
+
 chrome.runtime.onMessage.addListener((message,sender,sendResponse) => {
   const work = {
     "db:list":()=>listChats(),
@@ -104,7 +117,8 @@ chrome.runtime.onMessage.addListener((message,sender,sendResponse) => {
     "db:addMessage":()=>addMessage(message.conversationId,message.role,message.content),
     "db:updateTitle":()=>updateTitle(message.conversationId,message.title),
     "db:clear":()=>removeMessages(message.conversationId),
-    "db:delete":()=>deleteChat(message.conversationId)
+    "db:delete":()=>deleteChat(message.conversationId),
+    "ollama:status":()=>localOllamaStatus()
   }[message?.type];
   if(!work) return false;
   work().then(value=>sendResponse({ok:true,value}),error=>sendResponse({ok:false,error:error?.message||"Database error"}));
@@ -114,28 +128,37 @@ chrome.runtime.onMessage.addListener((message,sender,sendResponse) => {
 async function streamWithProvider(port, messages, controller) {
   try {
     const stored = await chrome.storage.local.get("ddaiSettings");
-    const settings = stored.ddaiSettings || {};
-    if (!settings.apiKey) throw new Error("No API key configured. Open Settings in the overlay.");
-    let base = String(settings.apiBaseUrl || "");
+    const settings = Object.assign({
+      provider: "ollama",
+      apiBaseUrl: "http://127.0.0.1:11434/v1",
+      model: "qwen3:4b",
+      apiKey: ""
+    }, stored.ddaiSettings || {});
+    const isLocal = settings.provider !== "openai";
+    let base = isLocal ? "http://127.0.0.1:11434/v1" : String(settings.apiBaseUrl || "");
     while (base.endsWith("/")) base = base.slice(0, -1);
+    if (!isLocal && !settings.apiKey) throw new Error("No API key configured. Choose Local AI mode or enter a provider key in Settings.");
     const endpoint = base + "/chat/completions";
     const response = await fetch(endpoint, {
       method: "POST",
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
-        "Authorization": "Bearer " + settings.apiKey,
+        "Authorization": "Bearer " + (isLocal ? "ollama" : settings.apiKey),
         "Accept": "text/event-stream"
       },
       body: JSON.stringify({
-        model: settings.model || "gpt-4o-mini",
+        model: settings.model || (isLocal ? "qwen3:4b" : "gpt-4o-mini"),
         stream: true,
-        messages: [{ role: "system", content: "You are a helpful assistant. Be clear, accurate, and concise." }, ...messages]
+        messages: [{ role: "system", content: "You are a helpful assistant. Answer in the language used by the user. Be clear, accurate, and concise. Use Markdown when helpful." }, ...messages]
       })
     });
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 1200);
-      throw new Error("Provider HTTP " + response.status + ": " + detail);
+      if (isLocal && response.status === 404) {
+        throw new Error("Model not found. Run ollama pull " + settings.model + " in PowerShell, then retry.");
+      }
+      throw new Error((isLocal ? "Local Ollama" : "AI provider") + " returned HTTP " + response.status + ". " + detail);
     }
     if (!response.body) throw new Error("Streaming response body is unavailable.");
     const reader = response.body.getReader();
@@ -151,6 +174,15 @@ async function streamWithProvider(port, messages, controller) {
         if (!line.startsWith("data:")) continue;
         const data = line.slice(5).trim();
         if (!data || data === "[DONE]") continue;
+        try {
+          const delta = JSON.parse(data).choices?.[0]?.delta?.content;
+          if (typeof delta === "string" && delta) port.postMessage({ type: "delta", content: delta });
+        } catch {}
+      }
+    }
+    if (buffer.startsWith("data:")) {
+      const data = buffer.slice(5).trim();
+      if (data && data !== "[DONE]") {
         try {
           const delta = JSON.parse(data).choices?.[0]?.delta?.content;
           if (typeof delta === "string" && delta) port.postMessage({ type: "delta", content: delta });
