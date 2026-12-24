@@ -42,7 +42,25 @@
   async function newChat(){try{const c=await db("db:create");chatId=c.id;history=[];render();await refreshList();say("New chat");input.focus();}catch(e){say(e.message);}}
   async function selectChat(id){chatId=Number(id);history=await db("db:getMessages",{conversationId:chatId});history.sort((a,b)=>a.createdAt-b.createdAt);render();await refreshList();say("Ready");}
   function render(){messages.replaceChildren();history.forEach(m=>{const card=el("article","msg");card.appendChild(el("div","role",m.role==="assistant"?"ASSISTANT":"YOU"));const body=el("div","body");let code=false,lines=[];String(m.content||"").split("\n").forEach(line=>{if(line.trim().startsWith(fence)){if(code){const pre=el("pre");pre.textContent=lines.join("\n");body.appendChild(pre);lines=[];}code=!code;}else if(code)lines.push(line);else body.appendChild(document.createTextNode(line+"\n"));});if(code){const pre=el("pre");pre.textContent=lines.join("\n");body.appendChild(pre);}card.appendChild(body);messages.appendChild(card);});messages.scrollTop=messages.scrollHeight;}
-  async function stream(items,onDelta,signal){if(!config.apiKey)throw new Error("Add an API key in Settings.");const url=config.apiBaseUrl.replace(/\/+$/,"")+"/chat/completions";const msgs=[{role:"system",content:"You are a helpful assistant. Be clear, accurate, and concise."}].concat(items.map(m=>({role:m.role,content:m.content})));const r=await fetch(url,{method:"POST",signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+config.apiKey,"Accept":"text/event-stream"},body:JSON.stringify({model:config.model,stream:true,messages:msgs})});if(!r.ok)throw new Error("Provider HTTP "+r.status+": "+(await r.text()).slice(0,1000));const reader=r.body.getReader(),decoder=new TextDecoder();let buffer="";while(true){const p=await reader.read();if(p.done)break;buffer+=decoder.decode(p.value,{stream:true});const lines=buffer.split("\n");buffer=lines.pop()||"";for(const line of lines){if(!line.startsWith("data:"))continue;const data=line.slice(5).trim();if(!data||data==="[DONE]")continue;try{const d=JSON.parse(data).choices?.[0]?.delta?.content;if(typeof d==="string")onDelta(d);}catch{}}}}
+  function stream(items,onDelta,signal){
+    return new Promise((resolve,reject)=>{
+      const port=chrome.runtime.connect({name:"ddai-ai-stream"});
+      let settled=false;
+      const fail=error=>{if(settled)return;settled=true;try{port.disconnect();}catch{};reject(error);};
+      port.onMessage.addListener(message=>{
+        if(message.type==="delta") onDelta(message.content||"");
+        else if(message.type==="done"){settled=true;port.disconnect();resolve();}
+        else if(message.type==="error") fail(new Error(message.error||"AI provider request failed."));
+      });
+      port.onDisconnect.addListener(()=>{
+        if(!settled) fail(signal.aborted?new DOMException("Request cancelled","AbortError"):new Error("AI connection closed unexpectedly."));
+      });
+      if(signal.aborted){fail(new DOMException("Request cancelled","AbortError"));return;}
+      signal.addEventListener("abort",()=>{if(!settled)fail(new DOMException("Request cancelled","AbortError"));},{once:true});
+      port.postMessage({type:"start",messages:items.map(m=>({role:m.role,content:m.content}))});
+    });
+  }
+
   async function send(){const prompt=input.value.trim();if(!prompt||busy)return;if(!config.apiKey){openSettings();say("Add an API key in Settings");return;}if(!chatId)await newChat();if(!chatId)return;const id=chatId;input.value="";busyState(true);controller=new AbortController();let answer=null;try{const user=await db("db:addMessage",{conversationId:id,role:"user",content:prompt});history.push(user);const chats=await db("db:list"),current=chats.find(c=>c.id===id);if(!current||current.title==="New chat")await db("db:updateTitle",{conversationId:id,title:prompt.slice(0,42)});const ctx=history.slice(-24);answer={role:"assistant",content:"",createdAt:Date.now()};history.push(answer);render();say("Thinking…");await stream(ctx,d=>{answer.content+=d;render();},controller.signal);if(!answer.content)answer.content="(Empty response)";Object.assign(answer,await db("db:addMessage",{conversationId:id,role:"assistant",content:answer.content}));say("Ready");await refreshList();render();}catch(e){if(e.name==="AbortError"){say("Cancelled");if(answer&&answer.content)await db("db:addMessage",{conversationId:id,role:"assistant",content:answer.content+"\n\nRequest cancelled."});else if(answer)history.pop();}else{say("Request failed");if(answer&&!answer.content)history.pop();history.push({role:"assistant",content:"Error: "+e.message,createdAt:Date.now()});}render();await refreshList();}finally{controller=null;busyState(false);}}
   chrome.runtime.onMessage.addListener(m=>{if(m&&m.type==="DDAI_TOGGLE")toggle();});
   window.addEventListener("keydown",e=>{if(e.key==="F9"&&!e.altKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();e.stopPropagation();toggle();}},true);

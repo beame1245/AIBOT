@@ -110,3 +110,67 @@ chrome.runtime.onMessage.addListener((message,sender,sendResponse) => {
   work().then(value=>sendResponse({ok:true,value}),error=>sendResponse({ok:false,error:error?.message||"Database error"}));
   return true;
 });
+
+async function streamWithProvider(port, messages, controller) {
+  try {
+    const stored = await chrome.storage.local.get("ddaiSettings");
+    const settings = stored.ddaiSettings || {};
+    if (!settings.apiKey) throw new Error("No API key configured. Open Settings in the overlay.");
+    const base = String(settings.apiBaseUrl || "").replace(/\\/+$/, "");
+    const endpoint = base + "/chat/completions";
+    const response = await fetch(endpoint, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + settings.apiKey,
+        "Accept": "text/event-stream"
+      },
+      body: JSON.stringify({
+        model: settings.model || "gpt-4o-mini",
+        stream: true,
+        messages: [{ role: "system", content: "You are a helpful assistant. Be clear, accurate, and concise." }, ...messages]
+      })
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 1200);
+      throw new Error("Provider HTTP " + response.status + ": " + detail);
+    }
+    if (!response.body) throw new Error("Streaming response body is unavailable.");
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      buffer += decoder.decode(part.value, { stream: true });
+      const lines = buffer.split("\\n");
+      buffer = lines.pop() || "";
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === "[DONE]") continue;
+        try {
+          const delta = JSON.parse(data).choices?.[0]?.delta?.content;
+          if (typeof delta === "string" && delta) port.postMessage({ type: "delta", content: delta });
+        } catch {}
+      }
+    }
+    port.postMessage({ type: "done" });
+  } catch (error) {
+    if (error?.name !== "AbortError") {
+      try { port.postMessage({ type: "error", error: error?.message || "Unknown provider error." }); } catch {}
+    }
+  }
+}
+chrome.runtime.onConnect.addListener(port => {
+  if (port.name !== "ddai-ai-stream") return;
+  const controller = new AbortController();
+  let started = false;
+  port.onMessage.addListener(message => {
+    if (started || message?.type !== "start") return;
+    started = true;
+    void streamWithProvider(port, message.messages || [], controller);
+  });
+  port.onDisconnect.addListener(() => controller.abort());
+});
