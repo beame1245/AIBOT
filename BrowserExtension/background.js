@@ -139,6 +139,15 @@ async function streamWithProvider(port, messages, controller) {
     while (base.endsWith("/")) base = base.slice(0, -1);
     if (!isLocal && !settings.apiKey) throw new Error("No API key configured. Choose Local AI mode or enter a provider key in Settings.");
     const endpoint = base + "/chat/completions";
+    const requestBody = {
+      model: settings.model || (isLocal ? "qwen3.5:4b" : "gpt-4o-mini"),
+      stream: true,
+      messages: [{ role: "system", content: "You are a helpful assistant. Answer in the language used by the user. Be clear, accurate, and concise. Use Markdown when helpful." }, ...messages]
+    };
+    // Qwen3.5 can spend many tokens in its separate thinking channel.
+    // Disable that channel in local Ollama mode so the overlay receives user-facing content.
+    if (isLocal) requestBody.reasoning_effort = "none";
+
     const response = await fetch(endpoint, {
       method: "POST",
       signal: controller.signal,
@@ -147,11 +156,7 @@ async function streamWithProvider(port, messages, controller) {
         "Authorization": "Bearer " + (isLocal ? "ollama" : settings.apiKey),
         "Accept": "text/event-stream"
       },
-      body: JSON.stringify({
-        model: settings.model || (isLocal ? "qwen3.5:4b" : "gpt-4o-mini"),
-        stream: true,
-        messages: [{ role: "system", content: "You are a helpful assistant. Answer in the language used by the user. Be clear, accurate, and concise. Use Markdown when helpful." }, ...messages]
-      })
+      body: JSON.stringify(requestBody)
     });
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 1200);
