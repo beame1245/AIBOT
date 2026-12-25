@@ -130,18 +130,57 @@
     return new Promise((resolve,reject)=>{
       const port=chrome.runtime.connect({name:"ddai-ai-stream"});
       let settled=false;
-      const fail=error=>{if(settled)return;settled=true;try{port.disconnect();}catch{};reject(error);};
+      let heartbeat=null;
+      const cleanup=()=>{
+        if(heartbeat!==null){clearInterval(heartbeat);heartbeat=null;}
+        signal.removeEventListener("abort",onAbort);
+      };
+      const disconnect=()=>{
+        try{port.disconnect();}catch{}
+      };
+      const fail=error=>{
+        if(settled)return;
+        settled=true;
+        cleanup();
+        disconnect();
+        reject(error);
+      };
+      const onAbort=()=>fail(new DOMException("Request cancelled","AbortError"));
       port.onMessage.addListener(message=>{
         if(message.type==="delta") onDelta(message.content||"");
-        else if(message.type==="done"){settled=true;port.disconnect();resolve();}
+        else if(message.type==="pong") { /* heartbeat acknowledged */ }
+        else if(message.type==="done"){
+          if(settled)return;
+          settled=true;
+          cleanup();
+          disconnect();
+          resolve();
+        }
         else if(message.type==="error") fail(new Error(message.error||"AI provider request failed."));
       });
       port.onDisconnect.addListener(()=>{
-        if(!settled) fail(signal.aborted?new DOMException("Request cancelled","AbortError"):new Error("AI connection closed unexpectedly."));
+        if(!settled){
+          const detail=chrome.runtime.lastError?.message;
+          fail(signal.aborted
+            ? new DOMException("Request cancelled","AbortError")
+            : new Error("Extension background connection closed" + (detail?": "+detail:".") + " Reload the extension and try again."));
+        }
       });
-      if(signal.aborted){fail(new DOMException("Request cancelled","AbortError"));return;}
-      signal.addEventListener("abort",()=>{if(!settled)fail(new DOMException("Request cancelled","AbortError"));},{once:true});
-      port.postMessage({type:"start",messages:items.map(m=>({role:m.role,content:m.content}))});
+      if(signal.aborted){onAbort();return;}
+      signal.addEventListener("abort",onAbort,{once:true});
+      try{
+        port.postMessage({type:"start",messages:items.map(m=>({role:m.role,content:m.content}))});
+        // Chrome Manifest V3 may suspend an idle service worker during a long local-model response.
+        // Messages from the content script keep the extension event worker active while inference runs.
+        heartbeat=setInterval(()=>{
+          if(!settled){
+            try{port.postMessage({type:"ping",at:Date.now()});}
+            catch(error){fail(new Error("Could not keep the AI connection alive: "+error.message));}
+          }
+        },10000);
+      }catch(error){
+        fail(new Error("Could not start AI request: "+error.message));
+      }
     });
   }
 

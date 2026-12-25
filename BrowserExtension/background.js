@@ -206,6 +206,11 @@ chrome.runtime.onConnect.addListener(port => {
   const controller = new AbortController();
   let started = false;
   port.onMessage.addListener(message => {
+    // Heartbeat messages reset Chrome MV3's service-worker idle timer.
+    if (message?.type === "ping") {
+      try { port.postMessage({ type: "pong", at: message.at }); } catch {}
+      return;
+    }
     if (started || message?.type !== "start") return;
     started = true;
     void streamWithProvider(port, message.messages || [], controller);
